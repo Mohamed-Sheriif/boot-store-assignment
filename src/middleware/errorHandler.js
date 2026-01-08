@@ -1,0 +1,41 @@
+const multer = require('multer');
+
+const errorHandler = (err, req, res, next) => {
+  console.error('Error:', err);
+
+  // Multer errors
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ error: 'File too large. Maximum size is 10MB' });
+    }
+    return res.status(400).json({ error: err.message });
+  }
+
+  // Sequelize validation errors
+  if (err.name === 'SequelizeValidationError') {
+    const errors = err.errors.map(e => e.message);
+    return res.status(400).json({ error: 'Validation error', details: errors });
+  }
+
+  // Sequelize unique constraint errors
+  if (err.name === 'SequelizeUniqueConstraintError') {
+    return res.status(409).json({ error: 'Duplicate entry', details: err.message });
+  }
+
+  // Sequelize database errors
+  if (err.name === 'SequelizeDatabaseError') {
+    return res.status(500).json({ error: 'Database error', details: err.message });
+  }
+
+  // Default error
+  const statusCode = err.statusCode || 500;
+  const message = err.message || 'Internal server error';
+
+  res.status(statusCode).json({
+    error: message,
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+  });
+};
+
+module.exports = errorHandler;
+
